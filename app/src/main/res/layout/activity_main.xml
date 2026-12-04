@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="32dp">
@@ -27,7 +32,7 @@
         android:id="@+id/power"
         android:layout_width="160dp"
         android:layout_height="160dp"
-        android:layout_marginTop="48dp"
+        android:layout_marginTop="36dp"
         android:background="@drawable/btn_bg"
         android:stateListAnimator="@null"
         android:text="OFF"
@@ -39,7 +44,7 @@
         android:id="@+id/level"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="48dp"
+        android:layout_marginTop="36dp"
         android:text="50%"
         android:textColor="@color/text"
         android:textSize="40sp"
@@ -56,6 +61,21 @@
         android:minHeight="8dp"
         android:maxHeight="8dp" />
 
+    <Button
+        android:id="@+id/mix"
+        style="@style/PillButton"
+        android:layout_width="match_parent"
+        android:layout_marginTop="32dp"
+        android:text="🎚  Mixagem / Equalizador" />
+
+    <TextView
+        android:id="@+id/mix_info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="@color/muted"
+        android:textSize="13sp" />
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -65,3 +85,4 @@
         android:textColor="@color/muted"
         android:textSize="12sp" />
 </LinearLayout>
+</ScrollView>

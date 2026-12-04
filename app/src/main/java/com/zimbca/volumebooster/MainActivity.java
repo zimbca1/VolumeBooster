@@ -16,6 +16,7 @@ public class MainActivity extends Activity implements BoostService.Listener {
     private TextView levelText;
     private TextView statusText;
     private Button powerButton;
+    private TextView mixInfo;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +27,8 @@ public class MainActivity extends Activity implements BoostService.Listener {
         levelText = findViewById(R.id.level);
         statusText = findViewById(R.id.status);
         powerButton = findViewById(R.id.power);
+        mixInfo = findViewById(R.id.mix_info);
+        findViewById(R.id.mix).setOnClickListener(v -> startActivity(new Intent(this, MixActivity.class)));
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -83,5 +86,9 @@ public class MainActivity extends Activity implements BoostService.Listener {
         powerButton.setText(on ? "ON" : "OFF");
         powerButton.setBackgroundResource(on ? R.drawable.btn_bg_on : R.drawable.btn_bg);
         statusText.setText(on ? "Boost ativado" : "Boost desativado");
+        boolean mixOn = BoostService.prefs(this).getBoolean(Mix.KEY_MIX_ENABLED, false);
+        mixInfo.setText(mixOn
+                ? "Mixagem ligada: " + BoostService.prefs(this).getString(Mix.KEY_PRESET, "Normal")
+                : "Mixagem desligada");
     }
 }

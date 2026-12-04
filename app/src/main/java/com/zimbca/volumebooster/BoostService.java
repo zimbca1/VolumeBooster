@@ -12,7 +12,10 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
+import android.media.audiofx.Virtualizer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -50,6 +53,9 @@ public class BoostService extends Service {
     public static boolean isRunning() { return running; }
 
     private LoudnessEnhancer enhancer;
+    private Equalizer equalizer;
+    private BassBoost bassBoost;
+    private Virtualizer virtualizer;
     private AudioManager audioManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -96,6 +102,7 @@ public class BoostService extends Service {
         if (ACTION_STOP.equals(action)) {
             p.edit().putBoolean(KEY_ENABLED, false).apply();
             releaseEnhancer();
+            releaseMix();
             stopForeground(true);
             stopSelf();
             running = false;
@@ -118,6 +125,8 @@ public class BoostService extends Service {
         boolean enabled = p.getBoolean(KEY_ENABLED, false);
         int level = p.getInt(KEY_LEVEL, 50);
 
+        applyMix();
+
         if (!enabled || level <= 0) {
             releaseEnhancer();
             return;
@@ -133,6 +142,67 @@ public class BoostService extends Service {
         }
     }
 
+    /** Equalizador, reforço de grave e surround na saída global. */
+    private void applyMix() {
+        SharedPreferences p = prefs(this);
+        if (!p.getBoolean(Mix.KEY_MIX_ENABLED, false)) {
+            releaseMix();
+            return;
+        }
+        try {
+            if (equalizer == null) {
+                equalizer = new Equalizer(0, 0);
+                Mix.saveBands(this, equalizer);
+            }
+            int[] levels = Mix.levels(this, Mix.bands(this));
+            short n = equalizer.getNumberOfBands();
+            for (short i = 0; i < n && i < levels.length; i++) {
+                equalizer.setBandLevel(i, (short) levels[i]);
+            }
+            equalizer.setEnabled(true);
+        } catch (Throwable t) {
+            if (equalizer != null) { try { equalizer.release(); } catch (Throwable ignored) { } }
+            equalizer = null;
+        }
+
+        int bass = p.getInt(Mix.KEY_BASS, 0);
+        try {
+            if (bass > 0) {
+                if (bassBoost == null) bassBoost = new BassBoost(0, 0);
+                if (bassBoost.getStrengthSupported()) bassBoost.setStrength((short) bass);
+                bassBoost.setEnabled(true);
+            } else if (bassBoost != null) {
+                bassBoost.setEnabled(false);
+            }
+        } catch (Throwable t) {
+            if (bassBoost != null) { try { bassBoost.release(); } catch (Throwable ignored) { } }
+            bassBoost = null;
+        }
+
+        int virt = p.getInt(Mix.KEY_VIRT, 0);
+        try {
+            if (virt > 0) {
+                if (virtualizer == null) virtualizer = new Virtualizer(0, 0);
+                if (virtualizer.getStrengthSupported()) virtualizer.setStrength((short) virt);
+                virtualizer.setEnabled(true);
+            } else if (virtualizer != null) {
+                virtualizer.setEnabled(false);
+            }
+        } catch (Throwable t) {
+            if (virtualizer != null) { try { virtualizer.release(); } catch (Throwable ignored) { } }
+            virtualizer = null;
+        }
+    }
+
+    private void releaseMix() {
+        try { if (equalizer != null) { equalizer.setEnabled(false); equalizer.release(); } } catch (Throwable ignored) { }
+        try { if (bassBoost != null) { bassBoost.setEnabled(false); bassBoost.release(); } } catch (Throwable ignored) { }
+        try { if (virtualizer != null) { virtualizer.setEnabled(false); virtualizer.release(); } } catch (Throwable ignored) { }
+        equalizer = null;
+        bassBoost = null;
+        virtualizer = null;
+    }
+
     /** Ao conectar/desconectar o fone Bluetooth, recria o efeito na nova saída. */
     private void reapplySoon() {
         handler.removeCallbacks(reapply);
@@ -141,6 +211,7 @@ public class BoostService extends Service {
 
     private final Runnable reapply = () -> {
         releaseEnhancer();
+        releaseMix();
         applyEffect();
     };
 
@@ -167,6 +238,8 @@ public class BoostService extends Service {
         SharedPreferences p = prefs(this);
         boolean enabled = p.getBoolean(KEY_ENABLED, false);
         int level = p.getInt(KEY_LEVEL, 50);
+        String mixText = p.getBoolean(Mix.KEY_MIX_ENABLED, false)
+                ? " · Mixagem: " + p.getString(Mix.KEY_PRESET, "Normal") : "";
 
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
@@ -181,7 +254,7 @@ public class BoostService extends Service {
 
         b.setSmallIcon(R.drawable.ic_speaker)
                 .setContentTitle(enabled ? "Boost ATIVADO ✔" : "Boost desativado")
-                .setContentText(enabled ? "Volume extra: " + level + "%" : "Toque em Ativar para ligar o boost")
+                .setContentText((enabled ? "Volume extra: " + level + "%" : "Boost desligado") + mixText)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setShowWhen(false)
@@ -218,6 +291,7 @@ public class BoostService extends Service {
         handler.removeCallbacks(reapply);
         audioManager.unregisterAudioDeviceCallback(deviceCallback);
         releaseEnhancer();
+        releaseMix();
         running = false;
         notifyListener();
         super.onDestroy();
